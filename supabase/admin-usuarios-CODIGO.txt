@@ -5,7 +5,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version, x-region",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const res = (body: unknown, status = 200) =>
@@ -15,15 +15,25 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const url = Deno.env.get("SUPABASE_URL")!;
-    let key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
-    if (!key) { try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); key = k.default || Object.values(k)[0] || ""; } catch (_) { /* */ } }
-    if (!key) return res({ error: "La función no encuentra la clave secreta del proyecto" }, 500);
-    const admin = createClient(url, key, { auth: { persistSession: false } });
-    const jwt = (req.headers.get("Authorization") || "").replace("Bearer ", "");
-    const { data: { user } } = await admin.auth.getUser(jwt);
-    if (!user) return res({ error: "Sesión no válida" }, 401);
-    const { data: yo } = await admin.from("perfiles").select("rol,activo").eq("id", user.id).single();
-    if (!yo || yo.rol !== "admin" || !yo.activo) return res({ error: "Solo un administrador puede gestionar usuarios" }, 403);
+    // Clave secreta: primero las claves nuevas (SUPABASE_SECRET_KEYS), después la heredada service_role.
+    let key = "";
+    try { const k = JSON.parse(Deno.env.get("SUPABASE_SECRET_KEYS") || "{}"); key = k.default || Object.values(k)[0] || ""; } catch (_) { /* */ }
+    if (!key) key = Deno.env.get("SUPABASE_SECRET_KEY") || Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") || "";
+    if (!key) return res({ error: "La función no encuentra la clave secreta del proyecto (SUPABASE_SECRET_KEYS)" }, 500);
+    let pub = req.headers.get("apikey") || "";
+    if (!pub) { try { const k = JSON.parse(Deno.env.get("SUPABASE_PUBLISHABLE_KEYS") || "{}"); pub = k.default || Object.values(k)[0] || ""; } catch (_) { /* */ } }
+    if (!pub) pub = Deno.env.get("SUPABASE_ANON_KEY") || key;
+    const admin = createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } });
+
+    // Quién llama: se valida el token del usuario que inició sesión.
+    const jwt = (req.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
+    if (!jwt || jwt.startsWith("sb_")) return res({ error: "Sesión no válida: volvé a iniciar sesión" }, 401);
+    const asUser = createClient(url, pub, { global: { headers: { Authorization: `Bearer ${jwt}` } }, auth: { persistSession: false, autoRefreshToken: false } });
+    const { data: { user }, error: uerr } = await asUser.auth.getUser(jwt);
+    if (!user) return res({ error: "Sesión no válida: volvé a iniciar sesión" + (uerr ? ` (${uerr.message})` : "") }, 401);
+    const { data: yo, error: perr } = await admin.from("perfiles").select("rol,activo").eq("id", user.id).maybeSingle();
+    if (perr) return res({ error: "No se pudo leer tu perfil: " + perr.message }, 500);
+    if (!yo || yo.rol !== "admin" || !yo.activo) return res({ error: "Solo un administrador puede gestionar usuarios (tu rol: " + (yo?.rol || "sin perfil") + ")" }, 403);
 
     const b = await req.json();
     const ROLES = ["admin", "vendedor", "lector"];
@@ -37,8 +47,9 @@ Deno.serve(async (req) => {
       const { data, error } = await admin.auth.admin.createUser({
         email, password: b.password, email_confirm: true, user_metadata: { nombre, rol },
       });
-      if (error) return res({ error: error.message.includes("already") ? "Ya existe un usuario con ese email" : error.message }, 400);
-      await admin.from("perfiles").upsert({ id: data.user.id, email, nombre, rol, activo: true });
+      if (error) return res({ error: /already|registered|exists/i.test(error.message) ? "Ya existe un usuario con ese email" : "No se pudo crear el usuario: " + error.message }, 400);
+      const up = await admin.from("perfiles").upsert({ id: data.user.id, email, nombre, rol, activo: true });
+      if (up.error) return res({ error: "Usuario creado, pero no se pudo guardar su perfil: " + up.error.message }, 500);
       return res({ ok: true, id: data.user.id });
     }
 
