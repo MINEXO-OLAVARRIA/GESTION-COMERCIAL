@@ -170,6 +170,9 @@ grant select, insert, update, delete on public.clientes, public.visitas, public.
 grant select, update on public.perfiles to authenticated;
 grant execute on function public.mi_rol(), public.es_activo(), public.puede_editar(), public.es_admin() to authenticated;
 revoke all on public.clientes, public.visitas, public.viajes, public.config, public.adjuntos, public.perfiles from anon;
+grant usage on schema public to service_role;
+grant all on public.perfiles, public.clientes, public.visitas, public.viajes, public.config, public.adjuntos to service_role;
+grant execute on function public.mi_rol(), public.es_activo(), public.puede_editar(), public.es_admin(), public.nuevo_usuario() to service_role;
 
 -- ---------- Tiempo real (para que todos vean los cambios al instante) ----------
 do $$ declare t text; begin

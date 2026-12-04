@@ -95,7 +95,7 @@ td b{display:block}td small{color:var(--mute)}
 .pick input{width:18px;height:18px;min-height:0;margin-top:2px;flex:none}
 .chk{display:flex;gap:14px;flex-wrap:wrap}.chk label{display:flex;gap:6px;align-items:center;color:var(--ink);font-size:14px;font-weight:500}.chk input{width:18px;min-height:0;height:18px}
 .note{background:color-mix(in srgb,var(--y) 20%,var(--card));border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px}
-.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;z-index:40;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#23262c;color:#fff;padding:12px 18px;border-radius:10px;z-index:300;max-width:min(560px,92vw);box-shadow:0 8px 30px rgba(0,0,0,.3);font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.on{opacity:1}
 .vis{border-left:3px solid var(--y);padding:8px 12px;margin-bottom:10px;background:var(--card);border-radius:0 10px 10px 0}
 .scroll{overflow-x:auto}
 .mtop{display:none}
@@ -191,7 +191,7 @@ const fmt=d=>d?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
 const addDays=(d,n)=>{const x=new Date(d+'T12:00:00');x.setDate(x.getDate()+n);return x.toISOString().slice(0,10)};
 const daysBetween=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
 const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
-const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2200)};
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),/no se pudo|error|permiso|falta|solo un/i.test(m)?7000:2600)};
 const STATUS=['Es cliente','No es cliente','Sin dato'];
 const MERCADOS=['Canteras y áridos','Minería metalífera','Cal y cemento','Rocas ornamentales','Construcción vial','Fundaciones y perforación','Oil & Gas','Otro'];
 const ESTADOS=['Pendiente','Realizada','Reprogramada','Cancelada'];

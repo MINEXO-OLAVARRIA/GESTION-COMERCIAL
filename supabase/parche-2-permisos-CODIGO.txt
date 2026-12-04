@@ -1,0 +1,5 @@
+-- MINEXO · Parche 2 (04/12/2026): permisos para la función de usuarios (service_role).
+-- Pegar en Supabase → SQL Editor → New query → Run.
+grant usage on schema public to service_role;
+grant all on public.perfiles, public.clientes, public.visitas, public.viajes, public.config, public.adjuntos to service_role;
+grant execute on function public.mi_rol(), public.es_activo(), public.puede_editar(), public.es_admin(), public.nuevo_usuario() to service_role;
