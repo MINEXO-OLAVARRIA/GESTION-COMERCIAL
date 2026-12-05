@@ -149,13 +149,17 @@ td b{display:block}td small{color:var(--mute)}
 .cal .fl{font-size:11px;font-weight:800;line-height:1.2;color:#b3261e}.cal .dc.tur .fl{color:#9a5b00}.cal .dc.nl .fl{color:#7a6a00}
 .cal .ev{font-size:12px;line-height:1.25;border-radius:6px;padding:3px 6px;background:#e8eefb;color:#1d3f7a;border-left:3px solid #3a6fd8;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
 .cal .ev.ok{background:#e3f5e8;color:#1b6b35;border-color:#2e9e57}.cal .ev.bad{background:#f2f2f2;color:#777;border-color:#aaa;text-decoration:line-through}.cal .ev.warn{background:#fff3d6;color:#8a5a00;border-color:#e0a106}
-.cal .ev.trip{background:#23262c;color:#f4d716;border-color:#f4d716;font-weight:700;border-radius:0;margin:0 -6px;padding-left:9px}.cal .ev.trip.t0{border-radius:6px 0 0 6px;margin-left:0}.cal .ev.trip.t1{border-radius:0 6px 6px 0;margin-right:0}.cal .ev.trip.t0.t1{border-radius:6px}.cal .ev.trip.trest{background:#4a4f57;color:#e8e2b0}
+.cal .ev.trip{background:#23262c;color:#f4d716;border-color:#f4d716;font-weight:700;border-radius:0;margin:0 -6px;padding-left:9px}.cal .ev.trip.t0{border-radius:6px 0 0 6px;margin-left:0}.cal .ev.trip.t1{border-radius:0 6px 6px 0;margin-right:0}.cal .ev.trip.t0.t1{border-radius:6px}.cal .ev.trip.trest{background:#4a4f57;color:#e8e2b0}.cal .ev.trip.ttent{background:repeating-linear-gradient(135deg,#3a3f47 0 6px,#2c3036 6px 12px);color:#f4d716;opacity:.85}
 .cal.wk .ev{white-space:normal}.cal .ev small{display:block;opacity:.8;font-size:11px}
 .cal .more{font-size:11px;font-weight:700;color:var(--mute);cursor:pointer}
 .calleg{display:flex;flex-wrap:wrap;gap:14px;font-size:12px;color:var(--mute);margin-top:10px}.calleg i{display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-2px;margin-right:5px}
 .ferlist{margin-top:14px;font-size:14px}.ferlist div{padding:4px 0;border-bottom:1px solid var(--line)}
 @media(max-width:700px){.cal .dc{min-height:74px;padding:4px}.cal .ev{font-size:10px;padding:2px 4px}.cal .ev small{display:none}.cal .fl{font-size:9px}.cal .dh{font-size:10px;padding:6px 2px}
  .cal.wk{grid-template-columns:1fr}.cal.wk .dh{display:none}.cal.wk .dc{min-height:0}.calbar h2{min-width:0;width:100%}}
+.coord{display:grid;gap:8px}.crow{display:grid;grid-template-columns:minmax(0,1fr) 136px 98px auto;gap:8px;align-items:center;padding:10px;border:1px solid var(--line);border-left:4px solid #c3c8cf;border-radius:10px}
+.crow.ok{border-left-color:#2e9e57}.crow.blue{border-left-color:#3a6fd8}.crow.warn{border-left-color:#e0a106}.crow.bad{border-left-color:#e0473a;opacity:.75}
+.crow .cn{display:flex;gap:10px;align-items:center;min-width:0;grid-column:1/-1}.crow .cn .num{flex:0 0 30px}.crow .warnf{grid-column:1/-1;color:#b3261e;font-size:12px;font-weight:700;margin-top:-4px}.crow .cn small{display:block;color:var(--mute);font-size:12px}.crow .cnote{grid-column:1/-1;font-size:13px;min-height:32px;padding:5px 9px}
+.crow select,.crow input{min-height:34px;padding:4px 8px;font-size:13px}@media(max-width:700px){.crow{grid-template-columns:1fr 1fr}}
 </style>
 <script src="config.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -264,7 +268,7 @@ const durTxt=m=>{m=Math.round(m);const h=Math.floor(m/60),r=m%60;return h?(h+' h
 const workable=(t,d)=>!t.habiles||!([0,6].includes(dOf(d).getDay())||esNoHabil(d));
 // Arma el cronograma: maneja en jornadas de N horas (un tramo largo se parte en varios días), visita, duerme donde termina, y vuelve.
 function buildSchedule(t,seq,M,names){
-  const st=hmToMin(t.salida),J=Math.max(4,+t.jornada||10)*60,VM=Math.max(15,+t.minVisita||60),MX=Math.max(1,+t.visitasDia||5);
+  const st=hmToMin(t.salida),J=Math.max(4,+t.jornada||10)*60,VM=VMIN,MX=Math.max(1,+t.visitasDia||5);
   const days=[];let date=t.inicio||today(),day=null,used=0,vis=0,pos=0;
   const newDay=()=>{day={fecha:date,tipo:'trabajo',items:[],stops:[],km:0,manejo:0,desde:pos};days.push(day);used=0;vis=0};
   const rest=()=>{while(!workable(t,date)){days.push({fecha:date,tipo:'descanso',items:[],stops:[],km:0,manejo:0,desde:pos});date=addDays(date,1)}};
@@ -295,10 +299,9 @@ async function planTrip(t){
   if(t.fin&&days.length&&days.at(-1).fecha>t.fin&&seq.length===1){fuera.push(t._ids[seq[0]-1]);seq=[];days=[]}
   const route=[o,...seq.map(k=>cs[k-1])];if(t.volver&&seq.length)route.push(o);
   const geo=route.length>1?await roadGeometry(route):null;
-  t.dias=days;t.fuera=fuera;t.rutaReal=M.real;t.geo=geo||null;delete t._ids;
-  t.km=Math.round(days.reduce((s,d)=>s+d.km,0));t.manejo=Math.round(days.reduce((s,d)=>s+d.manejo,0));
-  t.finCalc=days.length?days.at(-1).fecha:t.inicio;if(!t.fin)t.fin=t.finCalc;t.fijoFin=!!t.fijoFin;return t}
-const tripEnd=t=>t.fin||t.finCalc||(t.dias?.length?t.dias.at(-1).fecha:t.inicio);
+  t.sug={};days.forEach(d=>d.stops.forEach(x=>t.sug[x.id]=d.fecha));t.orden=seq.map(k=>t._ids[k-1]).concat(fuera);t.fuera=fuera;t.geoProp=geo||null;t.rutaReal=M.real;delete t._ids;
+  t.propKm=Math.round(days.reduce((s,d)=>s+d.km,0));t.propFin=days.length?days.at(-1).fecha:t.inicio;return t}
+const tripEnd=t=>(t.agendaOk&&t.regreso)||t.finUser||t.fin||t.finCalc||(t.dias?.length?t.dias.at(-1).fecha:t.inicio);
 
 const gmaps=(from,stops,endAt)=>{const ll=p=>p.lat+','+p.lng;const dest=endAt||stops[stops.length-1];const wp=(endAt?stops:stops.slice(0,-1)).map(ll).join('|');
   return 'https://www.google.com/maps/dir/?api=1&travelmode=driving&origin='+ll(from)+'&destination='+ll(dest)+(wp?'&waypoints='+encodeURIComponent(wp):'')};
@@ -407,9 +410,9 @@ function drawMap(){const el=$('#lmap');if(!el)return;if(typeof L==='undefined'||
 function drawTripMap(){const el=$('#tmap'),t=ui.trip;if(!el||!t)return;if(typeof L==='undefined'){el.innerHTML='<p class="empty">No se pudo cargar el mapa.</p>';return}
   const o=t.origen||S.cfg.origen,sel=t.ids.map(i=>S.C[i]).filter(c=>c&&c.lat!=null);
   const m=baseMap(el,null,[[o.lat,o.lng],...sel.map(c=>[c.lat,c.lng])]);const RC=L.canvas({pane:'cli'});
-  const order={};let n=1;(t.dias||[]).forEach(d=>d.stops.forEach(s=>order[s.id]=n++));
-  if(t.geo&&t.geo.length){t.geo.forEach(g=>{const ll=decodePoly(g);L.polyline(ll,{pane:'cli',color:'#fff',weight:7,opacity:.9}).addTo(m);L.polyline(ll,{pane:'cli',color:'#23262c',weight:4,opacity:.95}).addTo(m)})}
-  else if(t.dias?.length){const line=[[o.lat,o.lng]];t.dias.forEach(d=>d.stops.forEach(s=>{const c=S.C[s.id];if(c&&c.lat!=null)line.push([c.lat,c.lng])}));if(t.volver)line.push([o.lat,o.lng]);L.polyline(line,{pane:'cli',color:'#23262c',weight:3,dashArray:'8 6',opacity:.85}).addTo(m)}
+  const order={};let n=1;if(t.agendaOk&&t.dias?.length)t.dias.forEach(d=>d.stops.forEach(s=>order[s.id]=n++));else (t.orden||[]).forEach(id=>{if(t.ids.includes(id))order[id]=n++});
+  const G=t.agendaOk&&t.geo?t.geo:t.geoProp;if(G&&G.length){G.forEach(g=>{const ll=decodePoly(g);L.polyline(ll,{pane:'cli',color:'#fff',weight:7,opacity:.9}).addTo(m);L.polyline(ll,{pane:'cli',color:'#23262c',weight:4,opacity:.95}).addTo(m)})}
+  else if(false){const line=[[o.lat,o.lng]];t.dias.forEach(d=>d.stops.forEach(s=>{const c=S.C[s.id];if(c&&c.lat!=null)line.push([c.lat,c.lng])}));if(t.volver)line.push([o.lat,o.lng]);L.polyline(line,{pane:'cli',color:'#23262c',weight:3,dashArray:'8 6',opacity:.85}).addTo(m)}
   for(const c of sel){if(order[c.id])L.marker([c.lat,c.lng],{pane:'cli',icon:L.divIcon({className:'tnum',html:String(order[c.id]),iconSize:[24,24]})}).bindTooltip(c.nombre,{direction:'top',offset:[0,-12]}).addTo(m);
     else L.circleMarker([c.lat,c.lng],{renderer:RC,radius:6,color:'#fff',weight:1.5,fillColor:stColor(relOf(c)),fillOpacity:1}).bindTooltip(c.nombre).addTo(m)}
   L.marker([o.lat,o.lng],{pane:'cli',icon:L.divIcon({className:'tbase',html:'Base · '+esc(o.nombre),iconSize:null,iconAnchor:[10,10]})}).addTo(m)}
@@ -425,25 +428,94 @@ V.visitas=()=>{
 V.viajes=()=>{
   if(ui.trip)return tripEditor();
   const ts=Object.values(S.T).sort((a,b)=>(b.inicio||'').localeCompare(a.inicio||''));
-  return head('Planificación','Viajes y rutas',`<button class="btn p" data-newtrip>+ Nuevo viaje</button>`)+`<div class="card"><p class="muted" style="margin-top:0">Elegí zona y clientes; el sistema calcula los tiempos reales por ruta desde ${esc(S.cfg.origen.nombre)}, ordena las paradas, arma el cronograma día por día (con los tramos de manejo) y genera los links de Google Maps y los WhatsApp para confirmar cada visita.</p>
-  <table class="stack"><thead><tr><th>Viaje</th><th>Vendedor</th><th>Inicio</th><th>Fin</th><th>Días</th><th>Clientes</th><th>Km por ruta</th><th>Estado</th></tr></thead><tbody>${ts.map(x=>`<tr data-trip="${esc(x.id)}"><td><b>${esc(x.nombre)}</b><small>${esc((x.zonas||[]).join(', '))}</small></td><td>${esc(x.vendedor||'')}</td><td>${fmt(x.inicio)}</td><td>${fmt(tripEnd(x))}</td><td>${x.inicio&&tripEnd(x)?daysBetween(x.inicio,tripEnd(x))+1:0}</td><td>${x.ids?.length||0}</td><td>${x.km||0}</td><td><span class="tag ${x.generado?'t-ok':'t-blue'}">${x.generado?'Visitas generadas':'Borrador'}</span></td></tr>`).join('')}</tbody></table>${ts.length?'':'<p class="empty">Todavía no hay viajes. Creá el primero.</p>'}</div>`};
+  return head('Planificación','Viajes y rutas',`<button class="btn p" data-newtrip>+ Nuevo viaje</button>`)+`<div class="card"><p class="muted" style="margin-top:0">Elegí zona y clientes; armá la gira con fechas tentativas, el sistema propone qué día visitar a cada cliente según la ruta, coordinás por WhatsApp y con las fechas confirmadas calcula el recorrido real desde ${esc(S.cfg.origen.nombre)} (salida, tramos de manejo y regreso). Genera los links de Google Maps y los WhatsApp para confirmar cada visita.</p>
+  <table class="stack"><thead><tr><th>Viaje</th><th>Vendedor</th><th>Inicio</th><th>Fin</th><th>Días</th><th>Clientes</th><th>Km por ruta</th><th>Coordinación</th></tr></thead><tbody>${ts.map(x=>`<tr data-trip="${esc(x.id)}"><td><b>${esc(x.nombre)}</b><small>${esc((x.zonas||[]).join(', '))}</small></td><td>${esc(x.vendedor||'')}</td><td>${fmt(tripStart(x))}</td><td>${fmt(tripEnd(x))}</td><td>${tripStart(x)&&tripEnd(x)?daysBetween(tripStart(x),tripEnd(x))+1:0}</td><td>${x.ids?.length||0}</td><td>${x.agendaOk?(x.km||0).toLocaleString('es-AR'):x.propKm?'≈ '+x.propKm.toLocaleString('es-AR'):'—'}</td><td>${(()=>{const ids=x.ids||[],c=ids.filter(id=>x.coord?.[id]?.estado==='Confirmado').length;return `<span class="tag ${c&&c===ids.length?'t-ok':c?'t-blue':''}">${c}/${ids.length} confirmados</span>`})()}</td></tr>`).join('')}</tbody></table>${ts.length?'':'<p class="empty">Todavía no hay viajes. Creá el primero.</p>'}</div>`};
 
 const DOWL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
-function tripSummary(t){const n=daysBetween(t.inicio,tripEnd(t))+1,nv=t.dias.reduce((s,d)=>s+d.stops.length,0);
-  return `<div class="tsum"><div><b>${DOWL[dOf(t.inicio).getDay()].slice(0,3)} ${fmt(t.inicio)}</b> → <b>${DOWL[dOf(tripEnd(t)).getDay()].slice(0,3)} ${fmt(tripEnd(t))}</b><small>${n} día${n>1?'s':''} fuera${t.finCalc&&t.finUser&&t.finCalc<t.finUser?` · termina antes de lo previsto (${fmt(t.finCalc)})`:''}</small></div><div><b>${nv}</b><small>visitas</small></div><div><b>${(t.km||0).toLocaleString('es-AR')} km</b><small>${t.rutaReal?'por ruta':'estimados (sin conexión al servicio de rutas)'}</small></div><div><b>${durTxt(t.manejo||0)}</b><small>de manejo</small></div></div>`}
-function dayCard(t,d,i,label){const o=t.origen||S.cfg.origen,n=daysBetween(t.inicio,d.fecha)+1,f=ferDe(d.fecha);
-  const head=`<h3><span>Día ${n} · ${DOWL[dOf(d.fecha).getDay()]} ${fmt(d.fecha)}${f?` <span class="tag t-bad" title="${esc(f[0])}">feriado</span>`:''}</span><span class="muted">${d.tipo==='descanso'?'sin actividad':`${d.km} km · ${durTxt(d.manejo)} manejo`}</span></h3>`;
-  if(d.tipo==='descanso')return `<div class="day rest">${head}<p class="muted" style="margin:4px 0 0">${f?esc(f[0]):'Fin de semana'}: sin manejo ni visitas.</p></div>`;
+
+/* ---------- agenda real: con las visitas confirmadas ---------- */
+const VMIN=90; // tiempo estimado por visita (relevamiento + espera), solo para calcular horarios
+const COORD=['Por contactar','Contactado','Confirmado','Reprogramar','No puede'];
+const coordOf=(t,id)=>(t.coord||(t.coord={}))[id]||(t.coord[id]={estado:'Por contactar',fecha:'',hora:'',nota:'',ult:''});
+const tripStart=t=>(t.agendaOk&&t.salidaFecha)||t.inicio;
+async function planAgenda(t){
+  const o=t.origen||S.cfg.origen,st=hmToMin(t.salida||'07:30'),J=Math.max(4,+t.jornada||10)*60;
+  let conf=t.ids.map(id=>({id,c:S.C[id],k:coordOf(t,id)})).filter(x=>x.c&&x.c.lat!=null&&x.k.estado==='Confirmado'&&x.k.fecha);
+  if(!conf.length)throw new Error('Todavía no hay visitas confirmadas con fecha');
+  const ps=[o,...conf.map(x=>x.c)],M=await roadMatrix(ps),names=[o.nombre||'Base',...conf.map(x=>x.c.nombre)];conf.forEach((x,i)=>x.i=i+1);
+  // orden: por fecha; dentro del día, primero los que tienen hora, el resto por cercanía
+  const byDate={};conf.forEach(x=>(byDate[x.k.fecha]||(byDate[x.k.fecha]=[])).push(x));const seq=[];let pos=0;
+  Object.keys(byDate).sort().forEach(f=>{const g=byDate[f],fx=g.filter(x=>x.k.hora).sort((a,b)=>a.k.hora.localeCompare(b.k.hora)),fr=g.filter(x=>!x.k.hora);
+    const out=[];let cur=pos,rest=fr.slice();const take=()=>{let bi=0,bd=1e12;rest.forEach((x,i)=>{if(M.dur[cur][x.i]<bd){bd=M.dur[cur][x.i];bi=i}});const x=rest.splice(bi,1)[0];out.push(x);cur=x.i};
+    for(const x of fx){out.push(x);cur=x.i}
+    while(rest.length)take();seq.push(...out);pos=cur});
+  const D={},alert=[],day=f=>D[f]||(D[f]={fecha:f,items:[],stops:[],km:0,manejo:0});
+  const add=(f,it)=>{const d=day(f);d.items.push(it);if(it.t==='drive'){d.km+=it.km;d.manejo+=it.min}};
+  const back=(f,arr,leg,km,de,a)=>{let rem=leg,rk=km,date=f,end=arr;const ch=[];
+    while(rem>0.5){let c=Math.min(rem,Math.max(0,end-st));if(rem-c<=90&&end-rem>=300)c=rem;if(c>0){const k=rk*c/rem;ch.unshift({f:date,it:{t:'drive',de,a,min:Math.round(c),km:Math.round(k),hora:minToHm(end-c),parcial:rem-c>0.5}});rem-=c;rk-=k}
+      date=addDays(date,-1);end=st+J}
+    return ch};
+  const fwd=(f,start,leg,km,de,a)=>{let rem=leg,rk=km,date=f,t0=start;while(rem>0.5){const av=st+J-t0;let c=rem-av<=60?rem:Math.min(rem,Math.max(0,av));if(c>0){const k=rk*c/rem;add(date,{t:'drive',de,a,min:Math.round(c),km:Math.round(k),hora:minToHm(t0),parcial:rem-c>0.5});rem-=c;rk-=k;t0+=c}if(rem>0.5){date=addDays(date,1);t0=st}}return{f:date,t:t0}};
+  let cur=null,p=0;
+  for(const x of seq){const leg=M.dur[p][x.i],km=M.km[p][x.i],f=x.k.fecha,target=hmToMin(x.k.hora||'09:00');let arr;
+    if(cur&&cur.f===f){arr=cur.t+leg;add(f,{t:'drive',de:names[p],a:names[x.i],min:Math.round(leg),km:Math.round(km),hora:minToHm(cur.t)});
+      if(x.k.hora&&arr>target+15)alert.push(`${fmt(f)}: a ${x.c.nombre} llegarías ${minToHm(arr)}, más tarde de lo acordado (${x.k.hora}).`);
+      if(x.k.hora&&arr<target)arr=target}
+    else{const ch=back(f,target,leg,km,names[p],names[x.i]);
+      if(cur&&ch.length&&(ch[0].f<cur.f||(ch[0].f===cur.f&&hmToMin(ch[0].it.hora)<cur.t)))alert.push(`No da el tiempo para llegar a ${x.c.nombre} el ${fmt(f)}${x.k.hora?' a las '+x.k.hora:''} saliendo de ${names[p]}: son ${durTxt(leg)} de manejo.`);
+      ch.forEach(c=>add(c.f,c.it));arr=target}
+    add(f,{t:'visit',id:x.id,hora:minToHm(arr),min:VMIN});day(f).stops.push({id:x.id,hora:minToHm(arr)});
+    if(arr+VMIN>st+J+120)alert.push(`${fmt(f)}: la jornada termina muy tarde (${minToHm(arr+VMIN)}).`);
+    cur={f,t:arr+VMIN};p=x.i}
+  if(t.volver&&cur){const r=fwd(cur.f,cur.t,M.dur[p][0],M.km[p][0],names[p],names[0]);add(r.f,{t:'end',hora:minToHm(r.t)})}
+  const fs=Object.keys(D).sort(),days=[];for(let f=fs[0];f<=fs.at(-1);f=addDays(f,1)){const d=D[f]||{fecha:f,items:[],stops:[],km:0,manejo:0};d.km=Math.round(d.km);d.manejo=Math.round(d.manejo);
+    d.tipo=d.stops.length?'trabajo':d.items.length?'traslado':'libre';days.push(d)}
+  const route=[o,...seq.map(x=>x.c)];if(t.volver)route.push(o);const geo=await roadGeometry(route);
+  t.dias=days;t.alertas=alert;t.geo=geo||null;t.rutaReal=M.real;t.km=days.reduce((s,d)=>s+d.km,0);t.manejo=days.reduce((s,d)=>s+d.manejo,0);
+  t.salidaFecha=days[0].fecha;t.regreso=days.at(-1).fecha;t.agendaOk=true;return t}
+async function syncCoordVisit(t,id){const k=coordOf(t,id);const ex=Object.values(S.V).find(v=>v.viajeId===t.id&&v.clienteId===id&&v.estado==='Pendiente');
+  if(k.estado==='Confirmado'&&k.fecha){const v=ex?{...ex}:{id:uid('v'),clienteId:id,vendedor:t.vendedor||me(),fechaReal:'',motivo:t.motivo||'Relevamiento',estado:'Pendiente',contacto:'',notas:'',proximo:'',proximoFecha:'',cotizacion:false,viajeId:t.id};
+    v.fechaPlan=k.fecha;v.hora=k.hora||'';if(!ex||ex.fechaPlan!==v.fechaPlan||ex.hora!==v.hora)await put('visitas',v)}
+  else if(ex)await drop('visitas',ex.id)}
+function saveTripQuiet(t){if(!t.nombre)t.nombre='Gira '+(t.zonas[0]||'')+' '+fmt(t.inicio).slice(0,5);const o={...t};delete o._q;delete o._tab;put('viajes',o)}
+function coordMsg(t,c,k){const nom=me()||t.vendedor||'';const z=c.localidad||t.zonas[0]||'la zona';const dia=f=>DOWL[dOf(f).getDay()]+' '+fmt(f).slice(0,5);
+  if(k.estado==='Confirmado'&&k.fecha)return `Hola, ¿cómo están? Soy ${nom} de Minexo. Les confirmo la visita para el ${dia(k.fecha)}${k.hora?' a las '+k.hora:''}. ¡Nos vemos!`;
+  const sug=t.sug&&t.sug[c.id];
+  return `Hola, ¿cómo están? Soy ${nom} de Minexo. Entre el ${dia(t.inicio)} y el ${dia(t.fin||t.finUser||t.inicio)} vamos a estar recorriendo ${z} y nos gustaría pasar a visitarlos para hacer un relevamiento de sus equipos.${sug?` ¿Les quedaría bien el ${dia(sug)}?`:' ¿Qué día les quedaría bien?'} Nos adaptamos a lo que les sirva.`}
+function coordHtml(t){const rows=(t.orden&&t.orden.length?t.orden.filter(id=>t.ids.includes(id)).concat(t.ids.filter(id=>!t.orden.includes(id))):t.ids).map(id=>S.C[id]).filter(Boolean);
+  const cnt=e=>t.ids.filter(id=>coordOf(t,id).estado===e).length;
+  return `<div class="card"><div class="bar" style="justify-content:space-between;margin:0 0 10px"><div style="font-size:13px"><span class="tag">${cnt('Por contactar')} por contactar</span> <span class="tag t-blue">${cnt('Contactado')} esperando respuesta</span> <span class="tag t-ok">${cnt('Confirmado')} confirmados</span> <span class="tag t-warn">${cnt('Reprogramar')} a reprogramar</span> <span class="tag t-bad">${cnt('No puede')} no pueden</span></div>
+  <button class="btn s" data-opt>${t.sug?'Recalcular propuesta':'Proponer fechas por ruta'}</button></div>
+  ${t.sug?`<p class="muted" style="font-size:13px;margin:0 0 8px">Orden y fecha sugerida según el recorrido más corto${t.propKm?` (≈ ${t.propKm.toLocaleString('es-AR')} km ${t.rutaReal?'por ruta':'estimados'})`:''}. Usalas para proponer el día; lo que acuerden lo cargás en "Fecha acordada".</p>`:`<p class="muted" style="font-size:13px;margin:0 0 8px">Tocá "Proponer fechas por ruta" para que el sistema sugiera qué día visitar a cada uno según el recorrido, dentro de las fechas del viaje.</p>`}
+  ${(t.fuera||[]).length?`<div class="note" style="border-color:#e0473a;margin-bottom:8px">Con la ruta más corta no entran en las fechas: ${t.fuera.map(i=>esc(S.C[i]?.nombre||i)).join(', ')}. Igual podés coordinarlos si te dan un día.</div>`:''}
+  <div class="coord">${rows.map((c,n)=>{const k=coordOf(t,c.id),w=mainWa(c),num=w?waNum(w.wa||w.cel):'';const cls={Confirmado:'ok',Contactado:'blue',Reprogramar:'warn','No puede':'bad'}[k.estado]||'';
+    return `<div class="crow ${cls}"><div class="cn"><span class="num">${n+1}</span><div><b>${esc(c.nombre)}</b><small>${esc(c.localidad||'')}${w?' · '+esc(w.nombre||''):''}${t.sug&&t.sug[c.id]?` · sugerido <b>${DOWL[dOf(t.sug[c.id]).getDay()].slice(0,3)} ${fmt(t.sug[c.id]).slice(0,5)}</b>`:''}${k.ult?' · último contacto '+fmt(k.ult).slice(0,5):''}</small></div></div>
+    <select data-coord="${esc(c.id)}" data-f="estado">${COORD.map(e=>`<option ${k.estado===e?'selected':''}>${e}</option>`).join('')}</select>
+    <input type="date" data-coord="${esc(c.id)}" data-f="fecha" value="${esc(k.fecha)}" title="Fecha acordada" aria-label="Fecha acordada">
+    <input type="time" data-coord="${esc(c.id)}" data-f="hora" value="${esc(k.hora)}" title="Hora acordada (opcional)" aria-label="Hora acordada">
+    ${num?`<a class="btn s wa" target="_blank" rel="noopener" data-wacoord="${esc(c.id)}" href="${waLink(num,coordMsg(t,c,k))}">WhatsApp</a>`:'<small class="muted">sin celular</small>'}
+    ${k.estado==='Confirmado'&&!k.fecha?'<div class="warnf">Falta cargar la fecha acordada</div>':''}<input class="cnote" data-coord="${esc(c.id)}" data-f="nota" value="${esc(k.nota)}" placeholder="Nota (ej.: llamar al encargado el lunes)"></div>`}).join('')||'<p class="empty">Elegí clientes a la izquierda.</p>'}</div></div>`}
+function agendaHtml(t,label){const conf=t.ids.filter(id=>coordOf(t,id).estado==='Confirmado'&&coordOf(t,id).fecha).length;
+  return `<div class="card" style="margin-bottom:12px"><div class="bar" style="justify-content:space-between;margin:0"><span>${conf} visita${conf===1?'':'s'} confirmada${conf===1?'':'s'} con fecha${t.dias?.length&&t.agendaOk?` · salida <b>${DOWL[dOf(t.salidaFecha).getDay()]} ${fmt(t.salidaFecha)}</b> · regreso <b>${DOWL[dOf(t.regreso).getDay()]} ${fmt(t.regreso)}</b>`:''}</span><button class="btn p s" data-agenda ${conf?'':'disabled'}>Calcular recorrido</button></div>
+  ${conf?'':'<p class="muted" style="margin:8px 0 0;font-size:13px">Cuando confirmes fechas con los clientes (pestaña Coordinación), acá se arma el recorrido real: cuándo salir, los tramos de manejo, los horarios y el regreso.</p>'}
+  ${t.agendaOk&&t.dias?.length?tripSummary(t):''}</div>
+  ${(t.alertas||[]).map(a=>`<div class="note" style="border-color:#e0473a">${esc(a)}</div>`).join('')}
+  ${t.agendaOk?(t.dias||[]).map((d,i)=>dayCard(t,d,i,label)).join(''):''}`}
+function tripSummary(t){const a0=tripStart(t),n=daysBetween(a0,tripEnd(t))+1,nv=t.dias.reduce((s,d)=>s+d.stops.length,0);
+  return `<div class="tsum"><div><b>${DOWL[dOf(a0).getDay()].slice(0,3)} ${fmt(a0)}</b> → <b>${DOWL[dOf(tripEnd(t)).getDay()].slice(0,3)} ${fmt(tripEnd(t))}</b><small>${n} día${n>1?'s':''} fuera de la base</small></div><div><b>${nv}</b><small>visitas</small></div><div><b>${(t.km||0).toLocaleString('es-AR')} km</b><small>${t.rutaReal?'por ruta':'estimados (sin conexión al servicio de rutas)'}</small></div><div><b>${durTxt(t.manejo||0)}</b><small>de manejo</small></div></div>`}
+function dayCard(t,d,i,label){const o=t.origen||S.cfg.origen,n=daysBetween(tripStart(t),d.fecha)+1,f=ferDe(d.fecha);
+  const head=`<h3><span>Día ${n} · ${DOWL[dOf(d.fecha).getDay()]} ${fmt(d.fecha)}${f?` <span class="tag t-bad" title="${esc(f[0])}">feriado</span>`:''}</span><span class="muted">${d.tipo==='descanso'||d.tipo==='libre'?'sin actividad':`${d.km} km · ${durTxt(d.manejo)} manejo`}</span></h3>`;
+  if(d.tipo==='descanso'||d.tipo==='libre')return `<div class="day rest">${head}<p class="muted" style="margin:4px 0 0">${d.tipo==='libre'?'Día libre en la zona: sin visitas confirmadas'+(f?' ('+esc(f[0])+')':'')+'.':(f?esc(f[0]):'Fin de semana')+': sin manejo ni visitas.'}</p></div>`;
   if(!d.items){ // viajes viejos
     return `<div class="day">${head}${d.stops.map(s=>{const c=S.C[s.id]||{};return `<div class="stop"><span class="num">${label[s.id]||''}</span><span><b>${esc(c.nombre)}</b><br><small class="muted">${esc(c.localidad||'')}</small></span>${waBtn(c)}</div>`}).join('')}<p class="muted" style="font-size:12px">Viaje armado con la versión anterior: tocá "Optimizar ruta" para recalcularlo por ruta y por horas.</p></div>`}
-  const from=d.desde?S.C[t.dias.slice(0,i).flatMap(x=>x.stops).at(-1)?.id]||o:o;
+  const from=S.C[t.dias.slice(0,i).flatMap(x=>x.stops).at(-1)?.id]||o;
   const visits=d.stops.map(s=>S.C[s.id]).filter(Boolean),endsBase=d.items.some(x=>x.t==='end');
   const lastDrive=d.items.filter(x=>x.t==='drive').at(-1);
   const gm=visits.length||endsBase?gmaps(from,visits,endsBase?o:null):'';
   return `<div class="day${d.tipo==='traslado'?' trasl':''}">${head}${d.items.map(x=>{
     if(x.t==='drive')return `<div class="leg"><span class="li">🚗</span><span>${x.hora} · ${esc(x.de)} → <b>${esc(x.a)}</b>${x.parcial?' <i>(sigue mañana)</i>':''}<br><small class="muted">${durTxt(x.min)} · ${x.km} km</small></span></div>`;
     if(x.t==='end')return `<div class="leg"><span class="li">🏁</span><span>${x.hora} · llegada a ${esc(o.nombre)}</span></div>`;
-    const c=S.C[x.id]||{};return `<div class="stop"><span class="num">${label[x.id]||''}</span><span><b>${esc(c.nombre)}</b><br><small class="muted">${x.hora} a ${minToHm(hmToMin(x.hora)+x.min)} · ${esc(c.localidad||'')}</small></span>${waBtn(c,`Hola, ¿cómo están? Soy ${me()||t.vendedor||''} de Minexo. Voy a estar por ${c.localidad||'la zona'} el ${DOWL[dOf(d.fecha).getDay()]} ${fmt(d.fecha)} cerca de las ${x.hora} y me gustaría pasar a visitarlos. ¿Les queda bien?`)}</div>`}).join('')}
+    const c=S.C[x.id]||{};return `<div class="stop"><span class="num">${label[x.id]||''}</span><span><b>${esc(c.nombre)}</b><br><small class="muted">${x.hora} · ${esc(c.localidad||'')}${coordOf(t,x.id).hora?' · <b>hora acordada</b>':''}</small></span>${waBtn(c,`Hola, ¿cómo están? Soy ${me()||t.vendedor||''} de Minexo. Voy a estar por ${c.localidad||'la zona'} el ${DOWL[dOf(d.fecha).getDay()]} ${fmt(d.fecha)} cerca de las ${x.hora} y me gustaría pasar a visitarlos. ¿Les queda bien?`)}</div>`}).join('')}
   ${d.tipo==='traslado'&&lastDrive?`<p class="muted" style="margin:6px 0 0;font-size:13px">Día de traslado: se duerme en el camino hacia ${esc(lastDrive.a)}.</p>`:''}
   ${gm?`<div class="bar" style="margin:10px 0 0"><a class="btn s" target="_blank" rel="noopener" href="${gm}">Abrir día en Google Maps</a></div>`:''}</div>`}
 function tripEditor(){
@@ -451,25 +523,24 @@ function tripEditor(){
   const cand=cl().filter(c=>(!t.zonas.length||t.zonas.includes(c.zona))&&(!q||(c.nombre+' '+c.localidad).toLowerCase().includes(q))).sort((a,b)=>(t.ids.includes(b.id)-t.ids.includes(a.id))||score(b)-score(a));
   const o=t.origen||S.cfg.origen,sel=t.ids.map(i=>S.C[i]).filter(Boolean);
   const pts=sel.filter(c=>c.lat!=null).map(c=>({id:c.id,lat:c.lat,lng:c.lng,color:stColor(relOf(c)),title:c.nombre}));
-  let line=null,label={};if(t.dias?.length){line=[o];let n=1;t.dias.forEach(d=>d.stops.forEach(s=>{const c=S.C[s.id];if(c){line.push(c);label[c.id]=n++}}));if(t.volver)line.push(o)}
+  let line=null,label={};if(t.agendaOk&&t.dias?.length){let n=1;t.dias.forEach(d=>d.stops.forEach(s=>{label[s.id]=n++}))}else if(t.orden){let n=1;t.orden.forEach(id=>{if(t.ids.includes(id))label[id]=n++})}
   pts.forEach(p=>p.label=label[p.id]?String(label[p.id]):'');pts.push({id:'_o',lat:o.lat,lng:o.lng,color:'var(--acc)',r:9,title:'Base: '+o.nombre,label:o.nombre});
   const noGeo=sel.filter(c=>c.lat==null);
   return head('Planificación',esc(t.nombre||'Nuevo viaje'),`<button class="btn" data-back>← Viajes</button>${S.T[t.id]?'<button class="btn del" data-deltrip>Eliminar</button>':''}<button class="btn p" data-savetrip>Guardar viaje</button>`)+
   `<div class="split"><div class="card"><div class="form"><label class="w">Nombre del viaje<input data-t="nombre" value="${esc(t.nombre)}" placeholder="Ej.: Gira Córdoba diciembre"></label>
-  <label>Vendedor<select data-t="vendedor">${opts(VEND(),t.vendedor,'—')}</select></label><label>Fecha de inicio<input type="date" data-t="inicio" value="${esc(t.inicio)}"></label>
-  <label>Fecha de fin <small class="muted">(vacía = la calcula el sistema)</small><input type="date" data-t="finUser" value="${esc(t.finUser||'')}" min="${esc(t.inicio||'')}"></label><label>Hora de salida<input type="time" data-t="salida" value="${esc(t.salida||'07:30')}"></label>
-  <label>Horas de trabajo por día <small class="muted">(manejo + visitas)</small><input type="number" min="4" max="16" step="0.5" data-t="jornada" value="${t.jornada||10}"></label><label>Duración de cada visita (min)<input type="number" min="15" step="15" data-t="minVisita" value="${t.minVisita||60}"></label>
-  <label>Visitas máx. por día<input type="number" min="1" max="9" data-t="visitasDia" value="${t.visitasDia}"></label>
+  <label>Vendedor<select data-t="vendedor">${opts(VEND(),t.vendedor,'—')}</select></label><label>Desde (fecha tentativa)<input type="date" data-t="inicio" value="${esc(t.inicio)}"></label>
+  <label>Hasta (fecha tentativa)<input type="date" data-t="finUser" value="${esc(t.finUser||'')}" min="${esc(t.inicio||'')}"></label><label>Hora de salida<input type="time" data-t="salida" value="${esc(t.salida||'07:30')}"></label>
+  <label>Horas máx. de manejo + trabajo por día<input type="number" min="4" max="16" step="0.5" data-t="jornada" value="${t.jornada||10}"></label>
+  <label>Visitas por día (para proponer fechas)<input type="number" min="1" max="9" data-t="visitasDia" value="${t.visitasDia}"></label>
   <label>Motivo de las visitas<select data-t="motivo">${opts(S.cfg.motivos,t.motivo)}</select></label><div class="chk" style="align-self:end"><label><input type="checkbox" data-t="volver" ${t.volver?'checked':''}>Volver a la base</label><label><input type="checkbox" data-t="habiles" ${t.habiles?'checked':''}>No trabajar fines de semana ni feriados</label></div></div>
   <h3>Zonas</h3><div class="chk">${zonas().map(z=>`<label><input type="checkbox" data-zone="${esc(z)}" ${t.zonas.includes(z)?'checked':''}>${esc(z)}</label>`).join('')}</div>
   <h3>Clientes (${t.ids.length} elegidos) <small class="muted">· ordenados por prioridad y atraso</small></h3><input id="tq" placeholder="Buscar en la zona…" value="${esc(t._q||'')}" style="margin-bottom:8px">
   <div class="pick">${cand.map(c=>`<label><input type="checkbox" data-pick="${esc(c.id)}" ${t.ids.includes(c.id)?'checked':''}><span><b>${esc(c.nombre)}</b> ${prTag(c.prioridad)} ${stTag(relOf(c))} ${visTag(c)}<br><small class="muted">${esc(c.localidad||c.zona)} · última visita ${lastVisit(c.id)?fmt(lastVisit(c.id)):'sin registro'}${c.lat==null?' · sin ubicación':''}</small></span></label>`).join('')||'<p class="empty">Elegí una zona.</p>'}</div>
-  <div class="bar" style="margin-top:12px"><button class="btn p" data-opt>Optimizar ruta</button>${t.ids.length?`<button class="btn" data-clearpick>Vaciar selección</button>`:''}</div></div>
-  <div><div class="card" style="margin-bottom:14px"><div class="tmap" id="tmap"></div>${t.dias?.length?tripSummary(t):''}</div>
-  ${noGeo.length?`<div class="note">${noGeo.length} cliente(s) sin ubicación quedan fuera de la ruta: ${noGeo.map(c=>esc(c.nombre)).join(', ')}.</div>`:''}
-  ${(t.fuera||[]).length?`<div class="note" style="border-color:#e0473a"><b>No entran entre el ${fmt(t.inicio)} y el ${fmt(t.finUser)}:</b> ${t.fuera.map(i=>esc(S.C[i]?.nombre||i)).join(', ')}. Sacalos de la selección, alargá el viaje o subí las horas por día.</div>`:''}
-  ${(t.dias||[]).map((d,i)=>dayCard(t,d,i,label)).join('')}
-  ${t.dias?.length?`<div class="card"><b>¿Listo?</b><p class="muted" style="margin:4px 0 10px">Genera una visita pendiente por cliente con su fecha, para cargar después el resultado y las notas.</p><button class="btn p" data-gen>${t.generado?'Regenerar visitas pendientes':'Crear visitas planificadas'}</button></div>`:''}</div></div>`}
+  <div class="bar" style="margin-top:12px">${t.ids.length?`<button class="btn" data-clearpick>Vaciar selección</button>`:''}</div></div>
+  <div><div class="card" style="margin-bottom:14px"><div class="tmap" id="tmap"></div></div>
+  ${noGeo.length?`<div class="note">${noGeo.length} cliente(s) sin ubicación no entran en el cálculo de rutas: ${noGeo.map(c=>esc(c.nombre)).join(', ')}.</div>`:''}
+  <div class="seg" style="margin-bottom:12px"><button data-ttab="coord" class="${(t._tab||'coord')==='coord'?'on':''}">1 · Coordinación con clientes</button><button data-ttab="agenda" class="${t._tab==='agenda'?'on':''}">2 · Agenda y recorrido</button></div>
+  ${(t._tab||'coord')==='coord'?coordHtml(t):agendaHtml(t,label)}</div></div>`}
 
 V.ajustes=()=>head('Configuración','Ajustes','')+`<div class="grid g2"><div class="card"><h2>Base de salida</h2><div class="form"><label class="w">Nombre<input id="on" value="${esc(S.cfg.origen.nombre)}"></label><label class="w">Coordenadas (pegá desde Google Maps)<input id="oc" value="${S.cfg.origen.lat}, ${S.cfg.origen.lng}"></label></div>
   <h2 style="margin-top:18px">Equipo</h2><label>Vendedores sin usuario (uno por línea; los que tienen usuario aparecen solos)<textarea id="vend">${esc(S.cfg.vendedores.join('\n'))}</textarea></label><label style="margin-top:10px">Feriados locales y días no laborables extra (uno por línea: AAAA-MM-DD Nombre)<textarea id="fer" placeholder="2027-11-19 Día no laborable turístico&#10;2027-11-24 Aniversario de Olavarría">${esc((S.cfg.feriadosExtra||[]).join('\n'))}</textarea></label><label style="margin-top:10px">Motivos de visita (uno por línea)<textarea id="mot">${esc(S.cfg.motivos.join('\n'))}</textarea></label>
@@ -505,10 +576,10 @@ const monday=s=>{const x=dOf(s);x.setDate(x.getDate()-((x.getDay()+6)%7));return
 function calEvents(){const by={};const add=(d,e)=>{(by[d]||(by[d]=[])).push(e)};const fv=ui.calVend||'';
   Object.values(S.V).forEach(v=>{const d=v.fechaReal||v.fechaPlan;if(!d||(fv&&v.vendedor!==fv))return;const c=S.C[v.clienteId]||{};
     add(d,{k:'v',id:v.id,t:c.nombre||'(sin cliente)',sub:[v.motivo,v.vendedor].filter(Boolean).join(' · '),cls:v.estado==='Realizada'?'ok':v.estado==='Cancelada'?'bad':v.estado==='Reprogramada'?'warn':'',est:v.estado})});
-  Object.values(S.T).forEach(t=>{if(fv&&t.vendedor!==fv)return;const a=t.inicio,b=tripEnd(t);if(!a||!b)return;const N=daysBetween(a,b)+1;
+  Object.values(S.T).forEach(t=>{if(fv&&t.vendedor!==fv)return;const a=tripStart(t),b=tripEnd(t);if(!a||!b)return;const N=daysBetween(a,b)+1;const tent=!t.agendaOk;
     for(let i=0;i<N&&i<60;i++){const f=addDays(a,i),dd=(t.dias||[]).find(x=>x.fecha===f);const nv=dd?.stops?.length||0;
-      const what=!dd||dd.tipo==='descanso'?'sin actividad':dd.tipo==='traslado'?`traslado · ${dd.km||0} km`:`${nv} visita${nv===1?'':'s'} · ${dd.km||0} km`;
-      add(f,{k:'t',id:t.id,t:(i===0?'▶ ':'')+(t.nombre||'Viaje')+(i===N-1?' ◀':''),sub:`Día ${i+1}/${N} · ${what}${t.vendedor?' · '+t.vendedor:''}`,cls:'trip'+(i===0?' t0':'')+(i===N-1?' t1':'')+(!dd||dd.tipo==='descanso'?' trest':'')})}});
+      const what=tent?'fechas tentativas':!dd||dd.tipo==='descanso'||dd.tipo==='libre'?'sin visitas':dd.tipo==='traslado'?`traslado · ${dd.km||0} km`:`${nv} visita${nv===1?'':'s'} · ${dd.km||0} km`;
+      add(f,{k:'t',id:t.id,t:(i===0?'▶ ':'')+(t.nombre||'Viaje')+(i===N-1?' ◀':''),sub:`Día ${i+1}/${N} · ${what}${t.vendedor?' · '+t.vendedor:''}`,cls:'trip'+(i===0?' t0':'')+(i===N-1?' t1':'')+(tent?' ttent':!dd||dd.tipo==='descanso'||dd.tipo==='libre'?' trest':'')})}});
   for(const d in by)by[d].sort((a,b)=>(a.k==='t'?0:1)-(b.k==='t'?0:1));return by}
 function dayCell(d,ref,ev,wk){const x=dOf(d),f=ferDe(d),dow=(x.getDay()+6)%7,l=ev[d]||[];
   const cls=['dc',!wk&&x.getMonth()!==dOf(ref).getMonth()?'out':'',dow>4?'we':'',f?(f[1]==='t'?'tur':f[1]==='n'?'nl':'fer'):'',d===today()?'hoy':''].filter(Boolean).join(' ');
@@ -622,9 +693,9 @@ function render(){
   const y=scrollY;main.innerHTML=(V[route]||V.panel)();scrollTo(0,y);if(route==='mapa')drawMap();if(route==='viajes'&&ui.trip)drawTripMap();
   drawWho()}
 function drawWho(){const w=$('#whoIn');if(!w||!PERFIL)return;w.innerHTML=`<div style="font-size:12px;opacity:.75">Sesión iniciada</div><div class="nm">${esc(PERFIL.nombre)}</div><div class="rl">${esc(PERFIL.rol==='admin'?'Administrador':PERFIL.rol==='lector'?'Solo lectura':'Vendedor')}</div><div class="acts"><button data-mypwd>Cambiar contraseña</button><button data-logout>Salir</button></div>`}
-function newTrip(){const t=today();ui.trip={id:uid('t'),nombre:'',vendedor:me(),inicio:addDays(t,7),zonas:ui.zona?[ui.zona]:[],ids:[],visitasDia:S.cfg.visitasDia,salida:'07:30',jornada:10,minVisita:60,finUser:'',volver:true,habiles:true,motivo:'Seguimiento',dias:[],km:0}}
-function recalc(t){t.dias=[];t.km=0;t.manejo=0;t.geo=null;t.fuera=[];t.finCalc='';t.fin=t.finUser||''}
-document.addEventListener('click',e=>{if(e.target.closest('a[href^="https://"]'))return;const el=e.target.closest('[data-pop],[data-mfit],[data-addrow],[data-delrow],[data-rmcli],[data-cli],[data-vis],[data-trip],[data-new],[data-newvis],[data-close],[data-tab],[data-savecli],[data-delcli],[data-addcon],[data-delcon],[data-savevis],[data-delvis],[data-newtrip],[data-back],[data-savetrip],[data-deltrip],[data-opt],[data-gen],[data-clearpick],[data-addtrip],[data-go],[data-clear],[data-savecfg],[data-copy]');
+function newTrip(){const t=today();ui.trip={id:uid('t'),nombre:'',vendedor:me(),inicio:addDays(t,7),zonas:ui.zona?[ui.zona]:[],ids:[],visitasDia:S.cfg.visitasDia,salida:'07:30',jornada:10,finUser:'',coord:{},motivo:'Relevamiento',volver:true,habiles:true,motivo:'Seguimiento',dias:[],km:0}}
+function recalc(t){t.sug=null;t.orden=null;t.geoProp=null;t.fuera=[];t.propKm=0;t.fin=t.finUser||''}
+document.addEventListener('click',e=>{if(e.target.closest('a[href^="https://"]'))return;const el=e.target.closest('[data-pop],[data-mfit],[data-addrow],[data-delrow],[data-rmcli],[data-cli],[data-vis],[data-trip],[data-new],[data-newvis],[data-close],[data-tab],[data-savecli],[data-delcli],[data-addcon],[data-delcon],[data-savevis],[data-delvis],[data-newtrip],[data-back],[data-savetrip],[data-deltrip],[data-opt],[data-agenda],[data-ttab],[data-gen],[data-clearpick],[data-addtrip],[data-go],[data-clear],[data-savecfg],[data-copy]');
   if(!el)return;const d=el.dataset;
   if(el.tagName==='A'&&!d.trip&&!d.clear)return;
   if(d.pop){openCliPop(d.pop);return}
@@ -655,8 +726,11 @@ document.addEventListener('click',e=>{if(e.target.closest('a[href^="https://"]')
   if(d.addtrip){const c=S.C[d.addtrip];if(!ui.trip)newTrip();if(!ui.trip.ids.includes(c.id))ui.trip.ids.push(c.id);if(c.zona&&!ui.trip.zonas.includes(c.zona))ui.trip.zonas.push(c.zona);recalc(ui.trip);closeDr();location.hash='viajes';render();toast('Agregado al viaje');return}
   if(d.clearpick!==undefined){ui.trip.ids=[];recalc(ui.trip);render();return}
   if(d.opt!==undefined){const t=ui.trip;if(!t.inicio){toast('Poné la fecha de inicio');return}if(t.finUser&&t.finUser<t.inicio){toast('La fecha de fin es anterior al inicio');return}
-    el.disabled=true;el.textContent='Calculando rutas…';t.fin=t.finUser||'';
-    planTrip(t).then(()=>{if(!t.nombre)t.nombre='Gira '+(t.zonas[0]||'')+' '+fmt(t.inicio).slice(0,5);render();toast(!t.dias.length?'Ningún cliente entra en esas fechas: alargá el viaje':t.rutaReal?'Ruta calculada por calles y rutas':'Sin conexión al servicio de rutas: tiempos estimados')}).catch(err=>{toast(err.message||String(err));render()});return}
+    if(!t.finUser){toast('Poné hasta qué fecha planeás estar de gira');return}
+    el.disabled=true;el.textContent='Calculando rutas…';t.fin=t.finUser;
+    planTrip(t).then(()=>{t.fin=t.finUser;saveTripQuiet(t);render();toast(t.rutaReal?'Fechas sugeridas según la ruta':'Sin conexión al servicio de rutas: fechas con distancias estimadas')}).catch(err=>{toast(err.message||String(err));render()});return}
+  if(d.agenda!==undefined){const t=ui.trip;el.disabled=true;el.textContent='Calculando…';planAgenda(t).then(()=>{saveTripQuiet(t);render();toast(t.alertas.length?'Recorrido calculado: revisá los avisos':'Recorrido calculado')}).catch(err=>{toast(err.message||String(err));render()});return}
+  if(d.ttab){ui.trip._tab=d.ttab;render();return}
   if(d.savetrip!==undefined){const t=ui.trip;if(!t.inicio){toast('Poné la fecha de inicio');return}if(!t.nombre){toast('Poné un nombre al viaje');return}const o={...t};delete o._q;put('viajes',o);toast('Viaje guardado');return}
   if(d.deltrip!==undefined){if(el.dataset.sure){drop('viajes',ui.trip.id);ui.trip=null;render()}else{el.dataset.sure=1;el.textContent='¿Seguro? Tocá de nuevo'}return}
   if(d.gen!==undefined){const t=ui.trip;const old=Object.values(S.V).filter(v=>v.viajeId===t.id&&v.estado==='Pendiente');(async()=>{for(const v of old)await drop('visitas',v.id);
@@ -673,14 +747,20 @@ document.addEventListener('click',e=>{if(e.target.closest('a[href^="https://"]')
 document.addEventListener('input',e=>{const t=e.target,d=t.dataset;
   if(cur&&t.closest('#drawer')){if(d.p){setP(cur,d.p,t.value)}else if(d.vflag!==undefined){cur.visitado=t.checked}else if(d.c){cur[d.c]=t.type==='number'?+t.value:t.value}else if(d.r){cur.relev={...(cur.relev||{}),[d.r]:t.value}}else if(d.k!==undefined){const x=cur.contactos[+d.k];x[d.f]=t.value;if(d.f==='cel')x.wa=waNum(t.value)}else if(d.geo!==undefined){const m=t.value.match(/(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)/);if(m){cur.lat=+m[1];cur.lng=+m[2];cur.geoAprox=false;cur.geo='ok';cur.geoRef='Cargada a mano'}}else if(d.unit){const u=new Set(cur.unidad||[]);t.checked?u.add(d.unit):u.delete(d.unit);cur.unidad=['Trituración','Perforación'].filter(x=>u.has(x));if(d.redraw!==undefined)redrawCli()}return}
   if(curV&&t.closest('#drawer')&&d.v){curV[d.v]=t.type==='checkbox'?t.checked:t.value;if(d.v==='estado'||d.v==='clienteId')drawVis();return}
-  if(ui.trip&&d.t){ui.trip[d.t]=t.type==='checkbox'?t.checked:t.type==='number'?+t.value:t.value;if(['inicio','finUser','salida','volver','habiles'].includes(d.t)&&t.type!=='number'){recalc(ui.trip);render()}return}
+  if(ui.trip&&d.t){ui.trip[d.t]=t.type==='checkbox'?t.checked:t.type==='number'?+t.value:t.value;if(['inicio','finUser','salida','volver','habiles'].includes(d.t)&&t.type!=='number'){if(['inicio','finUser','habiles'].includes(d.t))recalc(ui.trip);ui.trip.agendaOk=false;render()}return}
   if(ui.trip&&d.zone){const z=new Set(ui.trip.zonas);t.checked?z.add(d.zone):z.delete(d.zone);ui.trip.zonas=[...z];render();return}
   if(ui.trip&&d.pick){const s=new Set(ui.trip.ids);t.checked?s.add(d.pick):s.delete(d.pick);ui.trip.ids=[...s];recalc(ui.trip);render();return}
   if(t.id==='tq'){ui.trip._q=t.value;deb(()=>{render();const n=$('#tq');n.focus();n.setSelectionRange(n.value.length,n.value.length)});return}
   const map={q:'q',fz:'zona',fs:'status',fv:'cvis',fg:'cgeo',fm:'merc',fu:'unidad',fp:'prio',vq:'vq',vv:'vvend',ve:'vest',vd:'vd',vh:'vh',mz:'mzona',ms:'mstat',mv:'mvis'};if(['mz','ms','mv'].includes(t.id))MFIT=true
   if(map[t.id]){ui[map[t.id]]=t.value;saveUi();const id=t.id;if(t.tagName==='INPUT'&&t.type!=='date')deb(()=>{render();const n=document.getElementById(id);if(n){n.focus();n.setSelectionRange(n.value.length,n.value.length)}});else render()}
 });
-document.addEventListener('change',e=>{const t=e.target;if(ui.trip&&t.dataset.t&&t.type==='number'){recalc(ui.trip);render()}});
+document.addEventListener('change',e=>{const t=e.target;if(ui.trip&&t.dataset.t&&t.type==='number'){if(t.dataset.t==='visitasDia')recalc(ui.trip);ui.trip.agendaOk=false;render()}
+  if(ui.trip&&t.dataset.coord){const tr=ui.trip,id=t.dataset.coord,k=coordOf(tr,id),f=t.dataset.f;k[f]=t.value;
+    if(f==='fecha'&&t.value&&k.estado!=='Confirmado'){k.estado='Confirmado';if(tr.fin&&(t.value<tr.inicio||t.value>tr.fin))toast('Ojo: esa fecha está fuera del rango del viaje')}
+    if(f==='estado'&&t.value==='Confirmado'&&!k.fecha&&tr.sug&&tr.sug[id])k.fecha=tr.sug[id];
+    if(['estado','fecha','hora'].includes(f))tr.agendaOk=false;
+    saveTripQuiet(tr);syncCoordVisit(tr,id);if(f!=='nota')render()}});
+document.addEventListener('click',e=>{const a=e.target.closest('[data-wacoord]');if(!a||!ui.trip)return;const k=coordOf(ui.trip,a.dataset.wacoord);if(k.estado==='Por contactar')k.estado='Contactado';k.ult=today();saveTripQuiet(ui.trip);setTimeout(render,300)});
 let _d;const deb=f=>{clearTimeout(_d);_d=setTimeout(f,250)};
 $('#ovl').onclick=closeDr;document.addEventListener('keydown',e=>{if(e.key==='Escape')closeDr()});
 $('#menuBtn').onclick=()=>$('#side').classList.toggle('on');
